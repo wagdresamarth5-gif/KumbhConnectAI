@@ -87,7 +87,7 @@ export default function LivePassengerTracking({
     const apiUrl =
       process.env
         .NEXT_PUBLIC_API_URL ||
-      "http://localhost:5000";
+      "https://kumbhconnectai.onrender.com";
 
     const socket: Socket =
       io(apiUrl, {
@@ -113,10 +113,6 @@ export default function LivePassengerTracking({
         );
       }
     );
-
-    // =====================================
-    // DRIVER LOCATION
-    // =====================================
 
     socket.on(
       "driverLocationUpdate",
@@ -147,10 +143,6 @@ export default function LivePassengerTracking({
       }
     );
 
-    // =====================================
-    // RIDE STATUS
-    // =====================================
-
     socket.on(
       "rideStatusChanged",
       (data) => {
@@ -160,11 +152,6 @@ export default function LivePassengerTracking({
         ) {
           return;
         }
-
-        console.log(
-          "Ride status changed:",
-          data.status
-        );
 
         setLiveStatus(
           data.status

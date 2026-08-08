@@ -9,69 +9,43 @@ type Props = {
 
 export default function LiveDriverTracking({ rideId }: Props) {
   const [tracking, setTracking] = useState(false);
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [message, setMessage] = useState("");
 
-  const [latitude, setLatitude] =
-    useState<number | null>(null);
-
-  const [longitude, setLongitude] =
-    useState<number | null>(null);
-
-  const [message, setMessage] =
-    useState("");
-
-  const socketRef =
-    useRef<Socket | null>(null);
-
-  const watchIdRef =
-    useRef<number | null>(null);
+  const socketRef = useRef<Socket | null>(null);
+  const watchIdRef = useRef<number | null>(null);
 
   useEffect(() => {
     const apiUrl =
       process.env.NEXT_PUBLIC_API_URL ||
-      "http://localhost:5000";
+      "https://kumbhconnectai.onrender.com";
 
     const socket = io(apiUrl, {
-      transports: [
-        "websocket",
-        "polling",
-      ],
+      transports: ["websocket", "polling"],
     });
 
     socketRef.current = socket;
 
     socket.on("connect", () => {
-      console.log(
-        "Socket connected:",
-        socket.id
-      );
+      console.log("Socket connected:", socket.id);
 
-      // Join this specific ride room
-      socket.emit(
-        "joinRide",
-        rideId
+      socket.emit("joinRide", rideId);
+    });
+
+    socket.on("connect_error", (error) => {
+      console.log(
+        "Socket connection error:",
+        error.message
       );
     });
 
-    socket.on(
-      "connect_error",
-      (error) => {
-        console.log(
-          "Socket connection error:",
-          error.message
-        );
-      }
-    );
-
     socket.on("disconnect", () => {
-      console.log(
-        "Socket disconnected"
-      );
+      console.log("Socket disconnected");
     });
 
     return () => {
-      if (
-        watchIdRef.current !== null
-      ) {
+      if (watchIdRef.current !== null) {
         navigator.geolocation.clearWatch(
           watchIdRef.current
         );
@@ -129,13 +103,11 @@ export default function LiveDriverTracking({ rideId }: Props) {
           "✅ Live location started."
         );
 
-        // Make sure driver joins ride room
         socketRef.current?.emit(
           "joinRide",
           rideId
         );
 
-        // Send first location immediately
         sendLocation(
           lat,
           lng
@@ -145,12 +117,10 @@ export default function LiveDriverTracking({ rideId }: Props) {
           navigator.geolocation.watchPosition(
             (newPosition) => {
               const newLat =
-                newPosition.coords
-                  .latitude;
+                newPosition.coords.latitude;
 
               const newLng =
-                newPosition.coords
-                  .longitude;
+                newPosition.coords.longitude;
 
               setLatitude(
                 newLat
@@ -160,7 +130,6 @@ export default function LiveDriverTracking({ rideId }: Props) {
                 newLng
               );
 
-              // Send continuous updates
               sendLocation(
                 newLat,
                 newLng
