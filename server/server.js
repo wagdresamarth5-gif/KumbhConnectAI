@@ -18,103 +18,234 @@ const app = express();
 
 const server = http.createServer(app);
 
+// =====================================
+// ALLOWED FRONTEND ORIGINS
+// =====================================
+
+const allowedOrigins = [
+  "http://localhost:3000",
+  "https://kumbh-connect-ai.vercel.app",
+];
+
+// =====================================
+// SOCKET.IO
+// =====================================
+
 const io = new Server(server, {
   cors: {
-    origin: "http://localhost:3000",
-    methods: ["GET", "POST", "PATCH"],
+    origin: allowedOrigins,
+    methods: [
+      "GET",
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE",
+      "OPTIONS",
+    ],
+    credentials: true,
   },
 });
 
 app.set("io", io);
 
+// =====================================
+// DATABASE
+// =====================================
+
 connectDB();
+
+// =====================================
+// CORS
+// =====================================
 
 app.use(
   cors({
-    origin: "http://localhost:3000",
+    origin: function (origin, callback) {
+      // Allow tools / server-to-server requests
+      // that do not send an Origin header.
+      if (!origin) {
+        return callback(null, true);
+      }
+
+      if (allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      console.log("Blocked by CORS:", origin);
+
+      return callback(
+        new Error("Not allowed by CORS")
+      );
+    },
+
     credentials: true,
+
+    methods: [
+      "GET",
+      "POST",
+      "PUT",
+      "PATCH",
+      "DELETE",
+      "OPTIONS",
+    ],
+
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+    ],
   })
 );
 
 app.use(express.json());
 
+// =====================================
+// TEST ROUTE
+// =====================================
+
 app.get("/", (req, res) => {
   res.json({
-    message: "🚀 Kumbh Connect AI Backend is Running!",
+    message:
+      "🚀 Kumbh Connect AI Backend is Running!",
   });
 });
 
-app.use("/api/auth", authRoutes);
-app.use("/api/rides", rideRoutes);
-app.use("/api/driver", driverRoutes);
-app.use("/api/admin", adminRoutes);
-app.use("/api/crowd", crowdRoutes);
-app.use("/api/emergency", emergencyRoutes);
-app.use("/api/payments", paymentRoutes);
+// =====================================
+// API ROUTES
+// =====================================
 
-io.on("connection", (socket) => {
-  console.log("🟢 Socket connected:", socket.id);
+app.use(
+  "/api/auth",
+  authRoutes
+);
 
-  socket.on("joinRide", (rideId) => {
-    if (!rideId) {
-      return;
-    }
+app.use(
+  "/api/rides",
+  rideRoutes
+);
 
-    socket.join(rideId);
+app.use(
+  "/api/driver",
+  driverRoutes
+);
 
+app.use(
+  "/api/admin",
+  adminRoutes
+);
+
+app.use(
+  "/api/crowd",
+  crowdRoutes
+);
+
+app.use(
+  "/api/emergency",
+  emergencyRoutes
+);
+
+app.use(
+  "/api/payments",
+  paymentRoutes
+);
+
+// =====================================
+// SOCKET EVENTS
+// =====================================
+
+io.on(
+  "connection",
+  (socket) => {
     console.log(
-      `🚕 Socket ${socket.id} joined ride ${rideId}`
-    );
-  });
-
-  socket.on(
-    "driverLocation",
-    ({
-      rideId,
-      latitude,
-      longitude,
-    }) => {
-      if (
-        !rideId ||
-        latitude === undefined ||
-        longitude === undefined
-      ) {
-        return;
-      }
-
-      io.to(rideId).emit(
-        "driverLocationUpdate",
-        {
-          rideId,
-          latitude,
-          longitude,
-          updatedAt:
-            new Date().toISOString(),
-        }
-      );
-    }
-  );
-
-  socket.on("disconnect", () => {
-    console.log(
-      "🔴 Socket disconnected:",
+      "🟢 Socket connected:",
       socket.id
     );
-  });
-});
 
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    message: "Route not found",
-  });
-});
+    socket.on(
+      "joinRide",
+      (rideId) => {
+        if (!rideId) {
+          return;
+        }
+
+        socket.join(
+          rideId
+        );
+
+        console.log(
+          `🚕 Socket ${socket.id} joined ride ${rideId}`
+        );
+      }
+    );
+
+    socket.on(
+      "driverLocation",
+      ({
+        rideId,
+        latitude,
+        longitude,
+      }) => {
+        if (
+          !rideId ||
+          latitude === undefined ||
+          longitude === undefined
+        ) {
+          return;
+        }
+
+        io.to(
+          rideId
+        ).emit(
+          "driverLocationUpdate",
+          {
+            rideId,
+            latitude,
+            longitude,
+            updatedAt:
+              new Date().toISOString(),
+          }
+        );
+      }
+    );
+
+    socket.on(
+      "disconnect",
+      () => {
+        console.log(
+          "🔴 Socket disconnected:",
+          socket.id
+        );
+      }
+    );
+  }
+);
+
+// =====================================
+// 404
+// =====================================
+
+app.use(
+  (req, res) => {
+    res.status(404).json({
+      success: false,
+      message:
+        "Route not found",
+    });
+  }
+);
+
+// =====================================
+// SERVER
+// =====================================
 
 const PORT =
-  process.env.PORT || 5000;
+  process.env.PORT ||
+  5000;
 
-server.listen(PORT, () => {
-  console.log(
-    `🚀 Server running on port ${PORT}`
-  );
-});
+server.listen(
+  PORT,
+  () => {
+    console.log(
+      `🚀 Server running on port ${PORT}`
+    );
+  }
+);
